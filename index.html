@@ -1,0 +1,777 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador de Investimento</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --panel: #171a21;
+    --line: #262b35;
+    --text: #e8eaed;
+    --muted: #8b92a3;
+    --accent: #4fd1c5;
+    --accent-dim: #2a5a56;
+    --negativo: #e2707a;
+    --negativo-dim: #5c2c33;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    justify-content: center;
+    padding: 48px 20px;
+  }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 36px;
+    width: 100%;
+    max-width: 460px;
+  }
+
+  h1 {
+    font-size: 20px;
+    font-weight: 600;
+    margin: 0 0 4px;
+  }
+
+  .subtitle {
+    color: var(--muted);
+    font-size: 13px;
+    margin: 0 0 32px;
+  }
+
+  .field {
+    margin-bottom: 28px;
+  }
+
+  .field-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 10px;
+  }
+
+  .field-label {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .field-value {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none;
+    width: 100%;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--line);
+    outline: none;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 3px solid var(--panel);
+    box-shadow: 0 0 0 1px var(--accent);
+    cursor: pointer;
+  }
+
+  input[type="range"]::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 3px solid var(--panel);
+    box-shadow: 0 0 0 1px var(--accent);
+    cursor: pointer;
+  }
+
+  .scale-labels {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 8px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .scale-labels span {
+    text-align: center;
+    flex: 1;
+  }
+
+  .banda-wrap {
+    margin-top: 14px;
+  }
+
+  .banda-track {
+    position: relative;
+    height: 6px;
+    background: var(--line);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .banda-fill-neg,
+  .banda-fill-pos {
+    position: absolute;
+    top: 0;
+    height: 100%;
+  }
+
+  .banda-fill-neg {
+    background: var(--negativo-dim);
+  }
+
+  .banda-fill-pos {
+    background: var(--accent-dim);
+  }
+
+  .banda-zero {
+    position: absolute;
+    top: -3px;
+    width: 1px;
+    height: 12px;
+    background: var(--muted);
+    opacity: 0.5;
+    display: none;
+  }
+
+  .banda-zero.show {
+    display: block;
+  }
+
+  .banda-marker {
+    position: absolute;
+    top: -4px;
+    width: 2px;
+    height: 14px;
+    background: var(--accent);
+    transform: translateX(-1px);
+  }
+
+  .banda-texto {
+    margin-top: 8px;
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  .banda-texto strong {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .banda-media {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--line);
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  .banda-media strong {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .banda-nota {
+    margin-top: 6px;
+    font-size: 10.5px;
+    color: #5a6478;
+    line-height: 1.5;
+  }
+
+  .divider {
+    border: none;
+    border-top: 1px solid var(--line);
+    margin: 32px 0;
+  }
+
+  .summary {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+
+  .summary strong {
+    color: var(--text);
+  }
+
+  .field.computed .field-label::after {
+    content: " · calculado";
+    color: #5a6478;
+    font-size: 10px;
+  }
+
+  input[type="range"]:disabled {
+    pointer-events: none;
+    opacity: 0.55;
+  }
+
+  input[type="range"]:disabled::-webkit-slider-thumb {
+    background: var(--muted);
+    box-shadow: 0 0 0 1px var(--muted);
+  }
+
+  input[type="range"]:disabled::-moz-range-thumb {
+    background: var(--muted);
+    box-shadow: 0 0 0 1px var(--muted);
+  }
+
+  .details {
+    display: none;
+    margin-top: 24px;
+    padding: 16px 18px;
+    background: #12141a;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.9;
+  }
+
+  .details div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .details span:first-child {
+    flex: 1;
+  }
+
+  .details span:last-child {
+    white-space: nowrap;
+  }
+
+  .details span:last-child {
+    color: var(--text);
+    font-weight: 500;
+  }
+
+  .warning {
+    margin-top: 16px;
+    padding: 12px 14px;
+    background: #2a1a12;
+    border: 1px solid #5a3a20;
+    border-radius: 10px;
+    font-size: 12px;
+    color: #e0a066;
+    line-height: 1.6;
+    display: none;
+  }
+
+  .warning.show {
+    display: block;
+  }
+
+  .alocacao {
+    margin-top: 24px;
+  }
+
+  .alocacao-title {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 0 0 12px;
+  }
+
+  .alocacao-item {
+    margin-bottom: 10px;
+  }
+
+  .alocacao-toprow {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 10px;
+    margin-bottom: 4px;
+  }
+
+  .alocacao-nome {
+    font-size: 12.5px;
+    color: var(--text);
+  }
+
+  .alocacao-tier {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .alocacao-barra-bg {
+    flex: 1;
+    height: 6px;
+    background: var(--line);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .alocacao-barra-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 3px;
+    transition: width 0.2s ease;
+  }
+
+  .alocacao-pct {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--accent);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <h1>Simulador de Investimento</h1>
+  <p class="subtitle">Ajuste os parâmetros para configurar sua simulação</p>
+
+  <div class="field">
+    <div class="field-header">
+      <span class="field-label">Prazo</span>
+      <span class="field-value" id="prazoValue">5 anos</span>
+    </div>
+    <input type="range" id="prazo" min="1" max="30" step="1" value="5">
+  </div>
+
+  <div class="field">
+    <div class="field-header">
+      <span class="field-label">Retorno esperado</span>
+      <span class="field-value" id="retornoValue">1,0% a.m.</span>
+    </div>
+    <input type="range" id="retorno" min="0.7" max="2.0" step="0.1" value="1.0">
+    <div class="banda-wrap">
+      <div class="banda-track">
+        <div class="banda-zero" id="bandaZero"></div>
+        <div class="banda-fill-neg" id="bandaFillNeg"></div>
+        <div class="banda-fill-pos" id="bandaFillPos"></div>
+        <div class="banda-marker" id="bandaMarker"></div>
+      </div>
+      <div class="banda-texto">
+        Oscilação de um mês qualquer (90%): <strong id="bandaTexto">—</strong>
+      </div>
+      <div class="banda-media">
+        Média mensal ao longo do prazo (90%): <strong id="bandaMediaTexto">—</strong>
+      </div>
+      <div class="banda-nota">
+        A primeira linha é o quanto um único mês pode variar (fica largo em perfis mais arrojados —
+        isso é esperado). A segunda é a faixa provável da <em>média</em> de todos os meses do prazo,
+        que se estreita porque bons e maus meses tendem a se compensar ao longo do tempo
+        (assume retornos mês a mês independentes, sem considerar ciclos prolongados de mercado).
+      </div>
+    </div>
+  </div>
+
+  <div class="field computed">
+    <div class="field-header">
+      <span class="field-label">Risco</span>
+      <span class="field-value" id="riscoValue">Médio</span>
+    </div>
+    <input type="range" id="risco" min="0" max="4" step="1" value="2" disabled>
+    <div class="scale-labels">
+      <span>Muito baixo</span>
+      <span>Baixo</span>
+      <span>Médio</span>
+      <span>Alto</span>
+      <span>Muito alto</span>
+    </div>
+  </div>
+
+  <div class="warning" id="warning">
+    ⚠ Esse retorno esperado é irrealista mesmo para o maior nível de risco considerado
+    (Sharpe implícito de <strong id="warningSharpe">—</strong>, acima do limite plausível de 0,5).
+  </div>
+
+  <hr class="divider">
+
+  <p class="summary">
+    Com prazo de <strong id="resumoPrazo">5 anos</strong>
+    e retorno esperado de <strong id="resumoRetorno">1,0% ao mês</strong>,
+    seu perfil é classificado como risco <strong id="resumoRisco">médio</strong>.
+    <span id="resumoDescricao">A alocação sugerida abaixo equilibra renda fixa mais longa com uma parcela moderada em renda variável e multimercado:</span>
+  </p>
+
+  <div class="details">
+    <div><span>Taxa livre de risco (curva, prazo)</span><span id="detRf">—</span></div>
+    <div><span>Retorno esperado (anualizado)</span><span id="detRetAnual">—</span></div>
+    <div><span>Prêmio de risco (anualizado)</span><span id="detPremio">—</span></div>
+    <div><span>Sharpe implícito (prêmio de risco/volatilidade)</span><span id="detSharpe">—</span></div>
+    <div><span>Volatilidade da carteira (mensal, base da banda)</span><span id="detVolMensal">—</span></div>
+    <div><span>Volatilidade da carteira (equiv. anualizada)</span><span id="detVolAnual">—</span></div>
+  </div>
+
+  <div class="alocacao">
+    <div id="alocacaoContainer"></div>
+  </div>
+</div>
+
+<script>
+  const niveisRisco = ["Muito baixo", "Baixo", "Médio", "Alto", "Muito alto"];
+
+  // --- Texto explicativo por categoria de risco, usado no resumo ---
+  const DESCRICAO_RISCO = [
+    "A alocação sugerida abaixo prioriza instrumentos de baixíssima volatilidade, com praticamente nenhuma exposição a renda variável:",
+    "A alocação sugerida abaixo favorece renda fixa de curto e médio prazo, com exposição limitada a ativos de maior risco:",
+    "A alocação sugerida abaixo equilibra renda fixa mais longa com uma parcela moderada em renda variável e multimercado:",
+    "A alocação sugerida abaixo concentra a maior parte em renda variável, mantendo apenas uma reserva em renda fixa:",
+    "A alocação sugerida abaixo é majoritariamente composta por ativos de alta volatilidade, com uma pequena reserva de liquidez:",
+  ];
+
+  // --- Curva ETTJ (snapshot aproximado, pré-fixado, % a.a.) ---
+  // Anchors ilustrativos refletindo Selic em 14,25% no curto prazo
+  // e expectativa de cortes precificada na curva (formato invertido/normalizado).
+  // Atualizar manualmente com dados reais (ANBIMA) quando necessário.
+  const CURVA_ETTJ = [
+    { anos: 0.25, taxa: 14.65 },
+    { anos: 0.5,  taxa: 14.50 },
+    { anos: 1,    taxa: 14.00 },
+    { anos: 2,    taxa: 13.30 },
+    { anos: 3,    taxa: 12.90 },
+    { anos: 5,    taxa: 12.60 },
+    { anos: 7,    taxa: 12.55 },
+    { anos: 10,   taxa: 12.60 },
+    { anos: 15,   taxa: 12.80 },
+    { anos: 20,   taxa: 13.00 },
+    { anos: 30,   taxa: 13.20 },
+  ];
+
+  // --- Volatilidade anual representativa por categoria de risco ---
+  const VOLATILIDADE = [0.0075, 0.03, 0.08, 0.20, 0.35]; // muito baixo -> muito alto
+  const SHARPE_LIMITE = 0.5;
+  const Z_BANDA = 1.65; // ~90% de confiança (normal, 2 caudas)
+
+  // --- Domínio FIXO da barra visual da banda (não recalculado a cada caso) ---
+  // Precisa ser compartilhado entre todos os cenários para que a amplitude
+  // visual seja comparável: pouco risco -> faixa visivelmente estreita perto
+  // do marcador; muito risco -> faixa visivelmente larga, afastada dele.
+  // Calculado varrendo prazo (1-30 anos) x retorno (0,7%-2,0% a.m.): o pior
+  // caso observado foi aprox. -10,4% a +14,4% a.m.; arredondado com folga.
+  const BANDA_DOMINIO_MIN = -12;
+  const BANDA_DOMINIO_MAX = 16;
+
+  // --- Ativos nomeados dentro de cada categoria macro, com peso relativo ---
+  // (peso soma 1 dentro da própria categoria; usado para decompor o % da
+  // categoria macro nos instrumentos específicos exibidos na UI)
+  const ATIVOS_POR_CATEGORIA = [
+    [ // muito baixo
+      { nome: "Tesouro Selic (LFT)", peso: 0.45 },
+      { nome: "CDB de liquidez diária", peso: 0.30 },
+      { nome: "Fundos DI", peso: 0.25 },
+    ],
+    [ // baixo
+      { nome: "Tesouro IPCA+/Prefixado curto", peso: 0.40 },
+      { nome: "CDB/LCI/LCA prazo médio", peso: 0.40 },
+      { nome: "Debêntures incentivadas", peso: 0.20 },
+    ],
+    [ // médio
+      { nome: "Tesouro IPCA+/Prefixado longo", peso: 0.35 },
+      { nome: "Fundos multimercado", peso: 0.25 },
+      { nome: "FIIs (tijolo/papel)", peso: 0.25 },
+      { nome: "Debêntures high grade", peso: 0.15 },
+    ],
+    [ // alto
+      { nome: "Ações large cap (Ibovespa)", peso: 0.50 },
+      { nome: "ETFs de ações", peso: 0.30 },
+      { nome: "FIIs de desenvolvimento", peso: 0.20 },
+    ],
+    [ // muito alto
+      { nome: "Ações small caps", peso: 0.40 },
+      { nome: "Criptomoedas", peso: 0.30 },
+      { nome: "Derivativos / ações internacionais voláteis", peso: 0.30 },
+    ],
+  ];
+
+  // --- Reserva de liquidez, em função do prazo — aplicada a TODOS os perfis ---
+  // Mesmo em perfis mais arrojados, mantém-se uma fatia em muito_baixo
+  // (caixa/oportunidades), que encolhe conforme o horizonte aumenta.
+  // Interpola linearmente entre 15% (prazo=1 ano) e 3% (prazo=30 anos).
+  const RESERVA_MAX = 0.15; // prazo curto (1 ano)
+  const RESERVA_MIN = 0.03; // prazo longo (30 anos)
+  const PRAZO_MIN_RESERVA = 1;
+  const PRAZO_MAX_RESERVA = 30;
+
+  function reservaLiquidez(prazoAnos) {
+    const p = Math.max(PRAZO_MIN_RESERVA, Math.min(PRAZO_MAX_RESERVA, prazoAnos));
+    const frac = (p - PRAZO_MIN_RESERVA) / (PRAZO_MAX_RESERVA - PRAZO_MIN_RESERVA);
+    return RESERVA_MAX - frac * (RESERVA_MAX - RESERVA_MIN);
+  }
+
+  // --- Score de risco contínuo (0 a 4), derivado do Sharpe implícito ---
+  // Em vez de "snapar" para a categoria mais próxima, calcula a volatilidade
+  // necessária para manter o Sharpe no limite (premio/limite) e interpola,
+  // em escala log, sua posição entre as categorias na curva de volatilidade.
+  // Isso permite que a alocação reaja de forma suave a pequenas mudanças no
+  // retorno esperado, em vez de saltos abruptos entre categorias.
+  function scoreRiscoContinuo(premioAnual) {
+    const vols = VOLATILIDADE;
+    if (premioAnual <= 0) return 0;
+    const volNecessaria = premioAnual / SHARPE_LIMITE;
+    if (volNecessaria <= vols[0]) return 0;
+    if (volNecessaria >= vols[vols.length - 1]) return vols.length - 1;
+    for (let i = 0; i < vols.length - 1; i++) {
+      if (volNecessaria >= vols[i] && volNecessaria <= vols[i + 1]) {
+        const logV = Math.log(volNecessaria);
+        const logV0 = Math.log(vols[i]);
+        const logV1 = Math.log(vols[i + 1]);
+        const frac = (logV - logV0) / (logV1 - logV0);
+        return i + frac;
+      }
+    }
+    return vols.length - 1;
+  }
+
+  // --- Mistura "pura" entre as duas categorias macro mais próximas do score ---
+  // (interpolação linear one-hot: só mistura a categoria do score com a
+  // vizinha imediata, direcionando a alocação para as classes mais aderentes
+  // ao Sharpe calculado, sem diluir em categorias distantes)
+  function misturaPura(score) {
+    const base = Math.floor(score);
+    const frac = score - base;
+    const mix = [0, 0, 0, 0, 0];
+    if (base >= 4) {
+      mix[4] = 1;
+      return mix;
+    }
+    mix[base] += (1 - frac);
+    mix[base + 1] += frac;
+    return mix;
+  }
+
+  // --- Volatilidade MENSAL de referência, específica para a banda de retorno ---
+  // IMPORTANTE: esta tabela é DIFERENTE da VOLATILIDADE usada no Sharpe
+  // implícito. Aquela foi calibrada como régua de classificação (plausibilidade
+  // do prêmio de risco por categoria); esta aqui tenta refletir a dispersão
+  // estatística REAL de retornos mensais de cada categoria de ativo, com base
+  // em comportamento observado no mercado brasileiro:
+  //  - muito baixo (Selic/DI/CDB liquidez diária): quase sem oscilação mês a mês
+  //  - baixo (prefixado curto/CDB-LCI-LCA/debênture incentivada): alguma
+  //    marcação a mercado por duration, mas ainda contida
+  //  - médio (prefixado longo/multimercado/FII/debênture high grade): duration
+  //    mais longa e componentes de renda variável moderada
+  //  - alto/muito alto (ações/FII desenvolvimento/small caps/cripto/derivativos):
+  //    aqui os valores acabam próximos da vol anualizada da tabela de Sharpe
+  //    (ex.: Ibovespa ~20% a.a., cripto/small caps ~35% a.a.), então a banda
+  //    já era razoável nessas categorias — o ajuste importa mais embaixo.
+  const VOLATILIDADE_MENSAL_BANDA = [0.0012, 0.004, 0.018, 0.055, 0.095]; // muito baixo -> muito alto
+
+  // --- Alocação macro final: reserva de liquidez (por prazo) + mistura pura ---
+  function alocacaoMacro(premioAnual, prazoAnos) {
+    const score = scoreRiscoContinuo(premioAnual);
+    const mix = misturaPura(score);
+    const reserva = reservaLiquidez(prazoAnos);
+    return mix.map((w, i) => i === 0 ? reserva + w * (1 - reserva) : w * (1 - reserva));
+  }
+
+  // --- Volatilidade mensal "blended" da carteira, a partir dos pesos por categoria ---
+  // Simplificação: média ponderada da vol mensal de referência de cada
+  // categoria (sem considerar correlação/diversificação entre elas). É essa
+  // vol que dá à banda de retorno sua dilatação com o risco E com o prazo:
+  // prazos mais longos reduzem a reserva de liquidez (ver reservaLiquidez),
+  // deslocando peso para categorias mais voláteis.
+  function volatilidadeMensalBlend(pesosCategoria) {
+    return pesosCategoria.reduce((acc, w, i) => acc + w * VOLATILIDADE_MENSAL_BANDA[i], 0);
+  }
+
+  function taxaLivreDeRisco(prazoAnos) {
+    const c = CURVA_ETTJ;
+    if (prazoAnos <= c[0].anos) return c[0].taxa;
+    if (prazoAnos >= c[c.length - 1].anos) return c[c.length - 1].taxa;
+
+    for (let i = 0; i < c.length - 1; i++) {
+      if (prazoAnos >= c[i].anos && prazoAnos <= c[i + 1].anos) {
+        const logT = Math.log(prazoAnos);
+        const logT0 = Math.log(c[i].anos);
+        const logT1 = Math.log(c[i + 1].anos);
+        const frac = (logT - logT0) / (logT1 - logT0);
+        return c[i].taxa + frac * (c[i + 1].taxa - c[i].taxa);
+      }
+    }
+    return c[c.length - 1].taxa;
+  }
+
+  function classificarRisco(premioAnual) {
+    for (let i = 0; i < VOLATILIDADE.length; i++) {
+      const sharpe = premioAnual / VOLATILIDADE[i];
+      if (sharpe <= SHARPE_LIMITE) {
+        return { indice: i, sharpe, travado: false };
+      }
+    }
+    const sharpeMax = premioAnual / VOLATILIDADE[VOLATILIDADE.length - 1];
+    return { indice: VOLATILIDADE.length - 1, sharpe: sharpeMax, travado: true };
+  }
+
+  const prazo = document.getElementById('prazo');
+  const retorno = document.getElementById('retorno');
+  const risco = document.getElementById('risco');
+  const warning = document.getElementById('warning');
+
+  function fmtPct(v, casas = 2) {
+    return v.toFixed(casas).replace('.', ',') + '%';
+  }
+
+  function atualizar() {
+    const p = parseInt(prazo.value, 10);
+    const retornoMensalPct = parseFloat(retorno.value);
+    const r = retornoMensalPct.toFixed(1).replace('.', ',');
+
+    // taxa livre de risco do prazo (curva)
+    const rfAnualPct = taxaLivreDeRisco(p);
+    const rfAnual = rfAnualPct / 100;
+
+    // retorno esperado anualizado (compostO)
+    const retornoMensal = retornoMensalPct / 100;
+    const retornoAnual = Math.pow(1 + retornoMensal, 12) - 1;
+
+    // prêmio de risco anualizado
+    const premioAnual = retornoAnual - rfAnual;
+
+    // classificação de risco via Sharpe implícito
+    const { indice, sharpe, travado } = classificarRisco(premioAnual);
+    risco.value = indice;
+    const risLabel = niveisRisco[indice];
+
+    document.getElementById('prazoValue').textContent = `${p} ${p === 1 ? 'ano' : 'anos'}`;
+    document.getElementById('retornoValue').textContent = `${r}% a.m.`;
+    document.getElementById('riscoValue').textContent = risLabel;
+
+    document.getElementById('resumoPrazo').textContent = `${p} ${p === 1 ? 'ano' : 'anos'}`;
+    document.getElementById('resumoRetorno').textContent = `${r}% ao mês`;
+    document.getElementById('resumoRisco').textContent = risLabel.toLowerCase();
+    document.getElementById('resumoDescricao').textContent = DESCRICAO_RISCO[indice];
+
+    document.getElementById('detRf').textContent = `${fmtPct(rfAnualPct)} a.a.`;
+    document.getElementById('detRetAnual').textContent = `${fmtPct(retornoAnual * 100)} a.a.`;
+    document.getElementById('detPremio').textContent = `${premioAnual >= 0 ? '+' : ''}${fmtPct(premioAnual * 100)} a.a.`;
+    document.getElementById('detSharpe').textContent = sharpe.toFixed(2).replace('.', ',');
+
+    if (travado) {
+      warning.classList.add('show');
+      document.getElementById('warningSharpe').textContent = sharpe.toFixed(2).replace('.', ',');
+    } else {
+      warning.classList.remove('show');
+    }
+
+    // pesos por categoria macro (calculado uma vez, usado pela alocação e pela banda)
+    const pesosCategoria = alocacaoMacro(premioAnual, p);
+
+    // volatilidade blended da carteira (já em base mensal) -> banda de retorno (±Z desvios)
+    const volMensal = volatilidadeMensalBlend(pesosCategoria);
+    const volMensalPct = volMensal * 100;
+    const volAnualEquivPct = volMensalPct * Math.sqrt(12); // só para referência/leitura
+    const bandaBaixa = retornoMensalPct - Z_BANDA * volMensalPct;
+    const bandaAlta = retornoMensalPct + Z_BANDA * volMensalPct;
+
+    document.getElementById('detVolAnual').textContent = `${fmtPct(volAnualEquivPct)} a.a. (equiv.)`;
+    document.getElementById('detVolMensal').textContent = `${fmtPct(volMensalPct)} a.m.`;
+    document.getElementById('bandaTexto').textContent =
+      `${fmtPct(bandaBaixa, 1)} a ${fmtPct(bandaAlta, 1)} a.m.`;
+
+    // faixa da MÉDIA mensal ao longo do prazo (erro padrão da média, N = meses do prazo)
+    // Distinto da oscilação de um mês isolado: médias de várias observações
+    // independentes convergem para o valor esperado (erro padrão cai com
+    // vol/√N). Aproximação simplificada — assume i.i.d. mês a mês, não
+    // captura autocorrelação nem ciclos de mercado prolongados.
+    const nMeses = p * 12;
+    const erroPadraoMediaPct = volMensalPct / Math.sqrt(nMeses);
+    const mediaBaixa = retornoMensalPct - Z_BANDA * erroPadraoMediaPct;
+    const mediaAlta = retornoMensalPct + Z_BANDA * erroPadraoMediaPct;
+    document.getElementById('bandaMediaTexto').textContent =
+      `${fmtPct(mediaBaixa, 2)} a ${fmtPct(mediaAlta, 2)} a.m.`;
+
+    // posiciona a barra visual: domínio FIXO e compartilhado entre todos os
+    // cenários (ver BANDA_DOMINIO_MIN/MAX) — assim a largura da barra reflete
+    // a amplitude real da banda, em vez de sempre esticar de ponta a ponta.
+    const domMin = BANDA_DOMINIO_MIN;
+    const domMax = BANDA_DOMINIO_MAX;
+    const domRange = domMax - domMin;
+    const toTrackPct = v => Math.max(0, Math.min(100, ((v - domMin) / domRange) * 100));
+
+    const marcaZero = document.getElementById('bandaZero');
+    if (bandaBaixa < 0 && bandaAlta > 0) {
+      marcaZero.classList.add('show');
+      marcaZero.style.left = `${toTrackPct(0)}%`;
+    } else {
+      marcaZero.classList.remove('show');
+    }
+
+    const negEl = document.getElementById('bandaFillNeg');
+    const posEl = document.getElementById('bandaFillPos');
+    const negLeft = toTrackPct(bandaBaixa);
+    const negRight = toTrackPct(Math.min(bandaAlta, 0));
+    const posLeft = toTrackPct(Math.max(bandaBaixa, 0));
+    const posRight = toTrackPct(bandaAlta);
+
+    if (bandaBaixa < 0) {
+      negEl.style.left = `${negLeft}%`;
+      negEl.style.width = `${Math.max(0, negRight - negLeft)}%`;
+    } else {
+      negEl.style.width = '0%';
+    }
+    if (bandaAlta > 0) {
+      posEl.style.left = `${posLeft}%`;
+      posEl.style.width = `${Math.max(0, posRight - posLeft)}%`;
+    } else {
+      posEl.style.width = '0%';
+    }
+
+    document.getElementById('bandaMarker').style.left = `${toTrackPct(retornoMensalPct)}%`;
+
+    renderizarAlocacao(pesosCategoria);
+  }
+
+  function renderizarAlocacao(pesosCategoria) {
+    const linhas = [];
+    pesosCategoria.forEach((wCategoria, catIdx) => {
+      if (wCategoria <= 0.001) return;
+      ATIVOS_POR_CATEGORIA[catIdx].forEach(ativo => {
+        const pesoFinal = wCategoria * ativo.peso;
+        if (pesoFinal <= 0.003) return; // esconde alocações residuais (<0,3%)
+        linhas.push({
+          nome: ativo.nome,
+          categoria: niveisRisco[catIdx].toLowerCase(),
+          peso: pesoFinal,
+        });
+      });
+    });
+
+    linhas.sort((a, b) => b.peso - a.peso);
+
+    const container = document.getElementById('alocacaoContainer');
+    container.innerHTML = linhas.map(l => {
+      const pct = Math.round(l.peso * 100);
+      return `
+        <div class="alocacao-item">
+          <div class="alocacao-toprow">
+            <span class="alocacao-nome">${l.nome} <span class="alocacao-tier">(${l.categoria})</span></span>
+            <span class="alocacao-pct">${pct}%</span>
+          </div>
+          <div class="alocacao-barra-bg">
+            <div class="alocacao-barra-fill" style="width:${pct}%"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  [prazo, retorno].forEach(el => el.addEventListener('input', atualizar));
+  atualizar();
+</script>
+
+</body>
+</html>
