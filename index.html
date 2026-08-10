@@ -499,6 +499,12 @@
     (<strong id="warningReservaValor">—</strong>). Tudo alocado em reserva por ora.
   </div>
 
+  <div class="warning" id="warningLimiteRetorno">
+    ⚠ Com a reserva atual, o máximo teoricamente alcançável é
+    <strong id="warningLimiteRetornoValor">—</strong> a.m. — mesmo com 100% do restante em risco máximo.
+    Retorno ajustado.
+  </div>
+
   <div class="field">
     <div class="field-header">
       <span class="field-label">Retorno esperado</span>
@@ -557,7 +563,7 @@
   <div class="details">
     <div><span>Taxa livre de risco (curva, prazo)</span><span id="detRf">—</span></div>
     <div><span>Retorno esperado (anualizado)</span><span id="detRetAnual">—</span></div>
-    <div><span>Prêmio de risco (anualizado)</span><span id="detPremio">—</span></div>
+    <div><span>Prêmio necessário no restante (ex-reserva)</span><span id="detPremio">—</span></div>
     <div><span>Sharpe implícito (prêmio de risco/volatilidade)</span><span id="detSharpe">—</span></div>
     <div><span>Volatilidade da carteira (mensal, base da banda)</span><span id="detVolMensal">—</span></div>
     <div><span>Volatilidade da carteira (equiv. anualizada)</span><span id="detVolAnual">—</span></div>
@@ -791,6 +797,7 @@
   const despesas = document.getElementById('despesas');
   const valorTotal = document.getElementById('valorTotal');
   const warningReserva = document.getElementById('warningReserva');
+  const warningLimiteRetorno = document.getElementById('warningLimiteRetorno');
 
   const fmtBRL = new Intl.NumberFormat('pt-BR', {
     style: 'currency',
@@ -805,8 +812,6 @@
 
   function atualizar() {
     const p = PRAZO_FIXO;
-    const retornoMensalPct = parseFloat(retorno.value);
-    const r = retornoMensalPct.toFixed(1).replace('.', ',');
     const despesasMensais = Math.max(0, parseFloat(despesas.value) || 0);
     const valorTotalInvestir = Math.max(0, parseFloat(valorTotal.value) || 0);
 
@@ -824,19 +829,65 @@
       warningReserva.classList.remove('show');
     }
 
-    // taxa livre de risco do prazo (curva)
+    // taxa livre de risco do prazo (curva) — prazo é fixo, então isso não
+    // muda entre atualizações, mas mantemos aqui pra ficar junto do resto
     const rfAnualPct = taxaLivreDeRisco(p);
     const rfAnual = rfAnualPct / 100;
+
+    // --- Teto matematicamente possível de retorno esperado, dada a reserva ---
+    // A reserva rende perto da taxa livre de risco (sem prêmio relevante),
+    // então ela "dilui" a média da carteira. Mesmo colocando 100% do que
+    // sobra no risco mais alto possível (Sharpe no limite, categoria
+    // muito-alto), existe um teto para o retorno médio combinado. Acima
+    // desse teto, a meta é matematicamente inatingível com esses insumos.
+    const premioMaxResto = SHARPE_LIMITE * VOLATILIDADE[VOLATILIDADE.length - 1];
+    const retornoAnualMaxResto = rfAnual + premioMaxResto;
+    const retornoAnualMaxBlend = reservaPct * rfAnual + (1 - reservaPct) * retornoAnualMaxResto;
+    const retornoMensalMaxPct = (Math.pow(1 + retornoAnualMaxBlend, 1 / 12) - 1) * 100;
+
+    const retornoSliderMaxAbs = 2.0; // teto absoluto do slider, definido na UI
+    const retornoSliderMinAbs = 0.7;
+    const tetoEfetivo = Math.max(retornoSliderMinAbs, Math.min(retornoSliderMaxAbs, retornoMensalMaxPct));
+
+    // captura o valor ANTES de mexer no `max` — o navegador re-clampa
+    // automaticamente o `value` de um <input type="range"> quando o `max`
+    // muda, então checar depois sempre daria "dentro do limite"
+    const retornoSelecionadoAntes = parseFloat(retorno.value);
+    retorno.max = tetoEfetivo.toFixed(1);
+
+    if (retornoSelecionadoAntes > tetoEfetivo + 0.001) {
+      retorno.value = tetoEfetivo.toFixed(1);
+      warningLimiteRetorno.classList.add('show');
+      document.getElementById('warningLimiteRetornoValor').textContent = fmtPct(tetoEfetivo, 1);
+    } else {
+      warningLimiteRetorno.classList.remove('show');
+    }
+
+    const retornoMensalPct = parseFloat(retorno.value);
+    const r = retornoMensalPct.toFixed(1).replace('.', ',');
 
     // retorno esperado anualizado (compostO)
     const retornoMensal = retornoMensalPct / 100;
     const retornoAnual = Math.pow(1 + retornoMensal, 12) - 1;
 
-    // prêmio de risco anualizado
+    // prêmio de risco anualizado, a partir do retorno-alvo bruto informado
     const premioAnual = retornoAnual - rfAnual;
 
-    // classificação de risco via Sharpe implícito
-    const { indice, sharpe, travado } = classificarRisco(premioAnual);
+    // --- Ajuste pela diluição da reserva ---
+    // A reserva rende perto da taxa livre de risco (sem prêmio relevante) e
+    // puxa a média da carteira pra baixo. Pra a média COMBINADA bater a meta,
+    // o restante (1-reservaPct) precisa de um retorno maior que o alvo bruto.
+    // Classificar risco pelo prêmio bruto sub-aloca risco no resto — a
+    // carteira resultante não entregaria de fato o retorno-alvo. Por isso
+    // usamos esse prêmio ajustado (não o bruto) pra classificação e alocação.
+    let premioAnualClassificacao = premioAnual;
+    if (reservaPct < 0.999) {
+      const retornoAnualRestoNecessario = (retornoAnual - reservaPct * rfAnual) / (1 - reservaPct);
+      premioAnualClassificacao = retornoAnualRestoNecessario - rfAnual;
+    }
+
+    // classificação de risco via Sharpe implícito (já ajustado pela reserva)
+    const { indice, sharpe, travado } = classificarRisco(premioAnualClassificacao);
     risco.value = indice;
     const risLabel = niveisRisco[indice];
 
@@ -849,7 +900,7 @@
 
     document.getElementById('detRf').textContent = `${fmtPct(rfAnualPct)} a.a.`;
     document.getElementById('detRetAnual').textContent = `${fmtPct(retornoAnual * 100)} a.a.`;
-    document.getElementById('detPremio').textContent = `${premioAnual >= 0 ? '+' : ''}${fmtPct(premioAnual * 100)} a.a.`;
+    document.getElementById('detPremio').textContent = `${premioAnualClassificacao >= 0 ? '+' : ''}${fmtPct(premioAnualClassificacao * 100)} a.a.`;
     document.getElementById('detSharpe').textContent = sharpe.toFixed(2).replace('.', ',');
 
     if (travado) {
@@ -860,7 +911,7 @@
     }
 
     // pesos por categoria macro (calculado uma vez, usado pela alocação e pela banda)
-    const pesosCategoria = alocacaoMacro(premioAnual, reservaPct);
+    const pesosCategoria = alocacaoMacro(premioAnualClassificacao, reservaPct);
 
     // volatilidade blended da carteira (já em base mensal) -> banda de retorno (±Z desvios)
     const volMensal = volatilidadeMensalBlend(pesosCategoria);
